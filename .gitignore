@@ -1,0 +1,27 @@
+# Python tooling artifacts
+__pycache__/
+*.py[cod]
+/.mypy_cache/
+/.pytest_cache/
+/.ruff_cache/
+/.venv/
+/build/
+/dist/
+/*.egg-info/
+
+# The work root: installed Terraform versions, the provider plugin cache, and the
+# working directory each comparison generates into. A provider is hundreds of
+# megabytes unpacked for AWS, so nothing in here may ever be staged.
+/.tfschema-work/
+
+# Terraform leftovers. No configuration lives in this repository — the tool writes
+# one into a scratch directory per comparison — but a stray local experiment should
+# not be committable.
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log

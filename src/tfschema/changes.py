@@ -1,0 +1,266 @@
+"""Computing what changed between two generated schema documents.
+
+This is the comparison itself, kept separate from the row format it is written
+to. It is a pure function of two schema documents, which is what lets the whole
+vocabulary be tested against real provider releases without a repository.
+
+Two rules shape the walk. **Prose is excluded**: descriptions and
+``description_kind`` dominate the row count and change nothing about a module or a
+policy, so ``--format patch`` is where they are read. And **object-typed attributes are
+decomposed, one path per field**, because legacy SDK blocks surface as computed
+object-typed attributes; without decomposition a single ``type_changed`` row carries
+an entire nested type expression and says nothing actionable.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+
+from tfschema.rows import BOOLEAN_FLAGS, Context, Location, Row, RowError, row
+
+
+def compare(before: object, after: object, context: Context) -> tuple[Row, ...]:
+    """Every change between two schema documents, in canonical order."""
+    old = _provider_schema(before, context)
+    new = _provider_schema(after, context)
+    rows: list[Row] = []
+    for section in sorted(set(old) | set(new)):
+        rows.extend(_section(old.get(section), new.get(section), section, context))
+    return tuple(sorted(set(rows), key=lambda row: row.sort_key))
+
+
+def _provider_schema(document: object, context: Context) -> Mapping[str, object]:
+    if not isinstance(document, dict):
+        raise RowError(f"{context.provider}: a schema document must be an object")
+    schemas = document.get("provider_schemas")
+    if not isinstance(schemas, dict) or len(schemas) != 1:
+        raise RowError(f"{context.provider}: expected exactly one provider in the document")
+    only = next(iter(schemas.values()))
+    if not isinstance(only, dict):
+        raise RowError(f"{context.provider}: the provider schema must be an object")
+    return only
+
+
+def _section(old: object, new: object, section: str, context: Context) -> Iterable[Row]:
+    """Compare one section, whether it holds a single schema or a map of named ones."""
+    if section == "provider":
+        if isinstance(old, dict) and isinstance(new, dict):
+            yield from _schema(old, new, Location(context, section, "provider"))
+        return
+
+    old_objects = _mapping(old)
+    new_objects = _mapping(new)
+    for name in sorted(set(old_objects) | set(new_objects)):
+        location = Location(context, section, name)
+        if name not in new_objects:
+            # One row for the object, not one per attribute inside it. The removal is
+            # the finding; its contents are in history.
+            yield row(location, "", "object_removed")
+        elif name not in old_objects:
+            yield row(location, "", "object_added")
+        else:
+            before, after = old_objects[name], new_objects[name]
+            if isinstance(before, dict) and isinstance(after, dict):
+                yield from _schema(before, after, location)
+
+
+def _schema(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    """Compare one object's block, which is where every real finding lives.
+
+    A function has no block, so it contributes nothing beyond its own existence until
+    there is a reason to model signatures.
+    """
+    old_block, new_block = old.get("block"), new.get("block")
+    if isinstance(old_block, dict) and isinstance(new_block, dict):
+        yield from _block(old_block, new_block, location)
+
+
+def _block(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    yield from _attributes(old, new, location)
+    yield from _nested_blocks(old, new, location)
+
+
+def _attributes(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    old_attributes = _mapping(old.get("attributes"))
+    new_attributes = _mapping(new.get("attributes"))
+    for name in sorted(set(old_attributes) | set(new_attributes)):
+        path = location.at(name)
+        if name not in new_attributes:
+            yield row(
+                location, path, "attribute_removed", before=_attribute_type(old_attributes[name])
+            )
+        elif name not in old_attributes:
+            yield row(
+                location, path, "attribute_added", after=_attribute_type(new_attributes[name])
+            )
+        else:
+            yield from _attribute(
+                _mapping(old_attributes[name]), _mapping(new_attributes[name]), path, location
+            )
+
+
+def _attribute_type(schema: object) -> str:
+    """The declared type of one attribute, for an add or a remove to carry.
+
+    An added argument carries the type a module author now has to write, and a
+    removed one the type they had. Without it, answering "added as what?" means
+    reading a patch: a second command, at a different level of detail.
+    """
+    return type_label(_mapping(schema).get("type"))
+
+
+def _attribute(
+    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
+) -> Iterable[Row]:
+    for flag in BOOLEAN_FLAGS:
+        was, now = bool(old.get(flag)), bool(new.get(flag))
+        if was != now:
+            yield row(location, path, f"{flag}_set" if now else f"{flag}_cleared")
+
+    old_message, new_message = old.get("deprecation_message"), new.get("deprecation_message")
+    if old_message != new_message:
+        yield row(
+            location,
+            path,
+            "deprecation_message_changed",
+            before=str(old_message or ""),
+            after=str(new_message or ""),
+        )
+
+    old_type, new_type = old.get("type"), new.get("type")
+    if type_label(old_type) != type_label(new_type):
+        yield row(
+            location,
+            path,
+            "type_changed",
+            before=type_label(old_type),
+            after=type_label(new_type),
+        )
+
+    # The decomposition that makes a row actionable: an attribute whose type is
+    # an object is walked field by field, exactly as a block is.
+    old_fields, new_fields = object_fields(old_type), object_fields(new_type)
+    if old_fields is not None and new_fields is not None:
+        yield from _object_fields(old_fields, new_fields, location.inside(path))
+
+
+def _object_fields(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    for field in sorted(set(old) | set(new)):
+        path = location.at(field)
+        if field not in new:
+            yield row(location, path, "attribute_removed", before=type_label(old[field]))
+        elif field not in old:
+            yield row(location, path, "attribute_added", after=type_label(new[field]))
+        else:
+            was, now = old[field], new[field]
+            if type_label(was) != type_label(now):
+                yield row(
+                    location,
+                    path,
+                    "type_changed",
+                    before=type_label(was),
+                    after=type_label(now),
+                )
+            nested_old, nested_new = object_fields(was), object_fields(now)
+            if nested_old is not None and nested_new is not None:
+                yield from _object_fields(nested_old, nested_new, location.inside(path))
+
+
+def _nested_blocks(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    old_blocks = _mapping(old.get("block_types"))
+    new_blocks = _mapping(new.get("block_types"))
+    for name in sorted(set(old_blocks) | set(new_blocks)):
+        path = location.at(name)
+        if name not in new_blocks:
+            yield row(location, path, "block_removed", before=_nesting(old_blocks[name]))
+            continue
+        if name not in old_blocks:
+            yield row(location, path, "block_added", after=_nesting(new_blocks[name]))
+            continue
+        yield from _nested_block(
+            _mapping(old_blocks[name]), _mapping(new_blocks[name]), path, location
+        )
+
+
+def _nesting(block: object) -> str:
+    """How one block nests, for an add or a remove to carry.
+
+    The same fact ``nesting_changed`` reports for a block that survives, so every
+    change about a block's shape reports the shape. It is also the fact a module
+    author acts on: ``single`` is written once, ``list`` and ``set`` are repeated,
+    ``map`` is labeled. The item bounds are deliberately not here — a row holds one
+    value per side, and a block that arrives with a bound nobody can see is a smaller
+    surprise than a row that quietly reports two things.
+    """
+    return str(_mapping(block).get("nesting_mode") or "")
+
+
+def _nested_block(
+    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
+) -> Iterable[Row]:
+    if old.get("nesting_mode") != new.get("nesting_mode"):
+        yield row(
+            location,
+            path,
+            "nesting_changed",
+            before=str(old.get("nesting_mode") or ""),
+            after=str(new.get("nesting_mode") or ""),
+        )
+    for bound in ("min_items", "max_items"):
+        if old.get(bound) != new.get(bound):
+            yield row(
+                location,
+                path,
+                f"{bound}_changed",
+                before=str(old.get(bound) or ""),
+                after=str(new.get(bound) or ""),
+            )
+
+    inner_old, inner_new = old.get("block"), new.get("block")
+    if isinstance(inner_old, dict) and isinstance(inner_new, dict):
+        yield from _block(inner_old, inner_new, location.inside(path))
+
+
+def type_label(expression: object) -> str:
+    """A type as its constructor chain, stopping at object fields.
+
+    ``list(object)`` rather than the whole nested expression. The full type stays
+    reconstructable from the schema files; what belongs in a row is the shape.
+    """
+    if isinstance(expression, str):
+        return expression
+    if isinstance(expression, list) and expression:
+        head = expression[0]
+        if head == "object":
+            return "object"
+        if head in ("list", "set", "map") and len(expression) > 1:
+            return f"{head}({type_label(expression[1])})"
+        return str(head)
+    return "" if expression is None else str(expression)
+
+
+def object_fields(expression: object) -> Mapping[str, object] | None:
+    """The fields of an object type, reached through any collection wrappers."""
+    current = expression
+    while isinstance(current, list) and len(current) > 1 and current[0] in ("list", "set", "map"):
+        current = current[1]
+    if isinstance(current, list) and len(current) > 1 and current[0] == "object":
+        fields = current[1]
+        if isinstance(fields, dict):
+            return fields
+    return None
+
+
+def _mapping(value: object) -> Mapping[str, object]:
+    """Treat anything that is not an object as empty, which is what absent means here."""
+    return value if isinstance(value, dict) else {}

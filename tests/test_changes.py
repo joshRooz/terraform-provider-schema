@@ -1,0 +1,355 @@
+"""What counts as a change, and what deliberately does not."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from tfschema.changes import compare, object_fields, type_label
+from tfschema.rows import CHANGES, Context, RowError
+from tfschema.semver import Version
+
+from .conftest import RANDOM_ADDRESS, load_fixture
+
+CONTEXT = Context(
+    lens="1.17",
+    provider="hashicorp/random",
+    to_version=Version.parse("3.9.1"),
+    from_version=Version.parse("3.8.0"),
+)
+
+
+def document(**sections: Any) -> dict[str, Any]:
+    return {"format_version": "1.0", "provider_schemas": {RANDOM_ADDRESS: sections}}
+
+
+def resource(**attributes: Any) -> dict[str, Any]:
+    return {"version": 0, "block": {"attributes": attributes}}
+
+
+def rows(before: object, after: object) -> list[tuple[str, str, str, str, str]]:
+    """Each row reduced to what a reader cares about."""
+    return [
+        (row.section, row.name, row.path, row.change, f"{row.before}->{row.after}")
+        for row in compare(before, after, CONTEXT)
+    ]
+
+
+def test_two_identical_documents_produce_no_rows() -> None:
+    before = document(resource_schemas={"a": resource(name={"type": "string"})})
+    assert compare(before, before, CONTEXT) == ()
+
+
+def test_objects_added_and_removed() -> None:
+    before = document(resource_schemas={"kept": resource(), "gone": resource()})
+    after = document(resource_schemas={"kept": resource(), "new": resource()})
+
+    assert rows(before, after) == [
+        ("resource_schemas", "gone", "", "object_removed", "->"),
+        ("resource_schemas", "new", "", "object_added", "->"),
+    ]
+
+
+def test_a_removed_object_is_one_row_not_one_per_attribute() -> None:
+    before = document(
+        resource_schemas={"gone": resource(a={"type": "string"}, b={"type": "string"})}
+    )
+    after = document(resource_schemas={})
+
+    assert rows(before, after) == [("resource_schemas", "gone", "", "object_removed", "->")]
+
+
+def test_attributes_added_and_removed_carry_their_type() -> None:
+    """ "Added as what?" is the next question, and a row that answers it saves a patch."""
+    before = document(
+        resource_schemas={"a": resource(kept={"type": "string"}, gone={"type": "bool"})}
+    )
+    after = document(
+        resource_schemas={"a": resource(kept={"type": "string"}, new={"type": ["list", "string"]})}
+    )
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "gone", "attribute_removed", "bool->"),
+        ("resource_schemas", "a", "new", "attribute_added", "->list(string)"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "flag", ["required", "optional", "computed", "sensitive", "write_only", "deprecated"]
+)
+def test_every_boolean_flag_is_tracked_both_ways(flag: str) -> None:
+    """These are the facts a module or a policy actually depends on."""
+    without = document(resource_schemas={"a": resource(x={"type": "string"})})
+    with_flag = document(resource_schemas={"a": resource(x={"type": "string", flag: True})})
+
+    assert rows(without, with_flag) == [("resource_schemas", "a", "x", f"{flag}_set", "->")]
+    assert rows(with_flag, without) == [("resource_schemas", "a", "x", f"{flag}_cleared", "->")]
+
+
+def test_descriptions_are_deliberately_ignored() -> None:
+    """Prose dominates the row count and changes nothing about a module or a policy."""
+    before = document(resource_schemas={"a": resource(x={"type": "string", "description": "one"})})
+    after = document(
+        resource_schemas={
+            "a": resource(x={"type": "string", "description": "two", "description_kind": "plain"})
+        }
+    )
+
+    assert rows(before, after) == []
+
+
+def test_a_deprecation_message_is_recorded_because_it_is_actionable() -> None:
+    before = document(resource_schemas={"a": resource(x={"type": "string"})})
+    after = document(
+        resource_schemas={"a": resource(x={"type": "string", "deprecation_message": "use y"})}
+    )
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "x", "deprecation_message_changed", "->use y")
+    ]
+
+
+def test_a_type_change_records_the_shape() -> None:
+    before = document(resource_schemas={"a": resource(x={"type": ["list", "string"]})})
+    after = document(resource_schemas={"a": resource(x={"type": ["set", "string"]})})
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "x", "type_changed", "list(string)->set(string)")
+    ]
+
+
+def test_an_object_typed_attribute_is_decomposed_field_by_field() -> None:
+    """Without this a single row carries the whole nested type and says nothing.
+
+    Measured on AzureRM 3 to 4: before decomposition the widest row carried 8
+    kilobytes of type expression; after it, the same change reads as precise paths.
+    """
+    before = document(
+        resource_schemas={
+            "a": resource(
+                site_config={
+                    "computed": True,
+                    "type": [
+                        "list",
+                        ["object", {"auto_heal_enabled": "bool", "docker_image": "string"}],
+                    ],
+                }
+            )
+        }
+    )
+    after = document(
+        resource_schemas={
+            "a": resource(
+                site_config={
+                    "computed": True,
+                    "type": ["set", ["object", {"docker_image": ["list", "string"]}]],
+                }
+            )
+        }
+    )
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "site_config", "type_changed", "list(object)->set(object)"),
+        (
+            "resource_schemas",
+            "a",
+            "site_config.auto_heal_enabled",
+            "attribute_removed",
+            "bool->",
+        ),
+        (
+            "resource_schemas",
+            "a",
+            "site_config.docker_image",
+            "type_changed",
+            "string->list(string)",
+        ),
+    ]
+
+
+def test_object_fields_are_decomposed_recursively() -> None:
+    nested = {"trigger": ["object", {"status_code": ["list", ["object", {"path": "string"}]]}]}
+    before = document(resource_schemas={"a": resource(x={"type": ["object", nested]})})
+    after = document(
+        resource_schemas={
+            "a": resource(
+                x={
+                    "type": [
+                        "object",
+                        {"trigger": ["object", {"status_code": ["set", ["object", {}]]}]},
+                    ]
+                }
+            )
+        }
+    )
+
+    assert rows(before, after) == [
+        (
+            "resource_schemas",
+            "a",
+            "x.trigger.status_code",
+            "type_changed",
+            "list(object)->set(object)",
+        ),
+        ("resource_schemas", "a", "x.trigger.status_code.path", "attribute_removed", "string->"),
+    ]
+
+
+def block(nesting: str = "list", **inner: Any) -> dict[str, Any]:
+    return {"nesting_mode": nesting, "block": {"attributes": inner}}
+
+
+def test_blocks_are_walked_and_their_bounds_tracked() -> None:
+    before = document(
+        resource_schemas={
+            "a": {
+                "version": 0,
+                "block": {
+                    "block_types": {
+                        "kept": {**block("list", inner={"type": "string"}), "max_items": 1},
+                        "gone": block(),
+                    }
+                },
+            }
+        }
+    )
+    after = document(
+        resource_schemas={
+            "a": {
+                "version": 0,
+                "block": {
+                    "block_types": {
+                        "kept": {
+                            **block("set", inner={"type": "string", "required": True}),
+                            "max_items": 2,
+                            "min_items": 1,
+                        },
+                        "new": block(),
+                    }
+                },
+            }
+        }
+    )
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "gone", "block_removed", "list->"),
+        ("resource_schemas", "a", "kept", "max_items_changed", "1->2"),
+        ("resource_schemas", "a", "kept", "min_items_changed", "->1"),
+        ("resource_schemas", "a", "kept", "nesting_changed", "list->set"),
+        ("resource_schemas", "a", "kept.inner", "required_set", "->"),
+        ("resource_schemas", "a", "new", "block_added", "->list"),
+    ]
+
+
+def test_the_provider_schema_itself_is_compared() -> None:
+    """`provider.subscription_id` becoming mandatory is exactly this row."""
+    before = document(provider=resource(subscription_id={"type": "string", "optional": True}))
+    after = document(provider=resource(subscription_id={"type": "string", "required": True}))
+
+    assert rows(before, after) == [
+        ("provider", "provider", "subscription_id", "optional_cleared", "->"),
+        ("provider", "provider", "subscription_id", "required_set", "->"),
+    ]
+
+
+def test_real_releases_produce_real_findings() -> None:
+    """random 3.8.0 to 3.9.1: a new ephemeral resource and two deprecation messages."""
+    produced = rows(load_fixture("random-3.8.0.json"), load_fixture("random-3.9.1.json"))
+
+    assert ("ephemeral_resource_schemas", "random_bytes", "", "object_added", "->") in produced
+    assert sum(1 for row in produced if row[3] == "deprecation_message_changed") == 2
+    assert all(row[3] in CHANGES for row in produced)
+
+
+def test_rows_come_back_in_canonical_order() -> None:
+    before = document(resource_schemas={"b": resource(), "a": resource()})
+    after = document(resource_schemas={})
+
+    produced = compare(before, after, CONTEXT)
+
+    assert [row.sort_key for row in produced] == sorted(row.sort_key for row in produced)
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ("string", "string"),
+        (["list", "string"], "list(string)"),
+        (["set", ["list", "number"]], "set(list(number))"),
+        (["map", "bool"], "map(bool)"),
+        (["object", {"a": "string"}], "object"),
+        (["list", ["object", {"a": "string"}]], "list(object)"),
+        (None, ""),
+    ],
+)
+def test_type_labels_stop_at_object_fields(expression: object, expected: str) -> None:
+    assert type_label(expression) == expected
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        (["object", {"a": "string"}], {"a": "string"}),
+        (["list", ["object", {"a": "string"}]], {"a": "string"}),
+        (["set", ["list", ["object", {"a": "string"}]]], {"a": "string"}),
+        ("string", None),
+        (["list", "string"], None),
+        (["object"], None),
+    ],
+)
+def test_object_fields_are_found_through_wrappers(
+    expression: object, expected: dict[str, str] | None
+) -> None:
+    assert object_fields(expression) == expected
+
+
+def test_a_document_with_more_than_one_provider_is_refused() -> None:
+    both = {"format_version": "1.0", "provider_schemas": {"a": {}, "b": {}}}
+
+    with pytest.raises(RowError, match="exactly one provider"):
+        compare(both, both, CONTEXT)
+
+
+def test_a_block_that_arrives_or_leaves_reports_how_it_nested() -> None:
+    """The same fact ``nesting_changed`` reports, so the shape is never silent.
+
+    ``single`` is written once, ``list`` and ``set`` are repeated, ``map`` is
+    labeled, and a module author has to know which before writing anything.
+    """
+    before = document(
+        resource_schemas={"a": {"version": 0, "block": {"block_types": {"gone": block("single")}}}}
+    )
+    after = document(
+        resource_schemas={"a": {"version": 0, "block": {"block_types": {"new": block("map")}}}}
+    )
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "gone", "block_removed", "single->"),
+        ("resource_schemas", "a", "new", "block_added", "->map"),
+    ]
+
+
+def test_a_renamed_block_reads_as_two_rows_with_one_shape() -> None:
+    """Measured: azurerm 4.0.0 renames `scale` to `sku` on a cognitive deployment."""
+    before = document(
+        resource_schemas={"a": {"version": 0, "block": {"block_types": {"scale": block("list")}}}}
+    )
+    after = document(
+        resource_schemas={"a": {"version": 0, "block": {"block_types": {"sku": block("list")}}}}
+    )
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "scale", "block_removed", "list->"),
+        ("resource_schemas", "a", "sku", "block_added", "->list"),
+    ]
+
+
+def test_a_block_with_no_nesting_mode_is_not_invented() -> None:
+    """A malformed schema reports an empty shape rather than a guessed one."""
+    before = document(
+        resource_schemas={"a": {"version": 0, "block": {"block_types": {"odd": {"block": {}}}}}}
+    )
+    after = document(resource_schemas={"a": {"version": 0, "block": {"block_types": {}}}})
+
+    assert rows(before, after) == [("resource_schemas", "a", "odd", "block_removed", "->")]

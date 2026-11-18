@@ -1,0 +1,63 @@
+# The pull request gate. Everything here also runs locally as `make check`, so a
+# failure is reproducible without reading this file.
+name: checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read # All a lint and test run needs.
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Full history: the commit grammar is checked over everything the branch adds.
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          # The commit range the grammar check walks needs the whole history.
+          fetch-depth: 0
+          # Nothing here pushes, so the token has no reason to stay in
+          # .git/config, where a later step could pick it up.
+          persist-credentials: false
+
+      - name: Read the pinned Python version
+        id: python
+        run: |
+          echo "version=$(awk '/^python /{print $2}' .tool-versions)" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: ${{ steps.python.outputs.version }}
+
+      - name: Install the pinned toolchain
+        run: |
+          python -m pip install --disable-pip-version-check --editable '.[dev]'
+          ./scripts/fetch-shellcheck.sh "${HOME}/.local/bin"
+          # actionlint runs shellcheck over every run: block, so it wants the one
+          # pinned above on PATH rather than whatever the runner image ships.
+          ./scripts/fetch-actionlint.sh "${HOME}/.local/bin"
+          echo "${HOME}/.local/bin" >>"$GITHUB_PATH"
+
+      - name: Lint, type check, test, and validate the manifest
+        run: make check
+
+      - name: Check the commit grammar
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [[ -n "$BASE_REF" ]]; then
+            ./scripts/lint-commits.sh "origin/${BASE_REF}..HEAD"
+          else
+            ./scripts/lint-commits.sh
+          fi
