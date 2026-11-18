@@ -1,0 +1,13 @@
+# Pinned for local use and for continuous integration, so the two cannot drift.
+#
+# Terraform is deliberately absent, even though tenv reads this file format. The lens
+# versions are declared in providers.json and installed per lens on demand, so a
+# version here would be a second source of truth that quietly disagreed with the
+# manifest. tfschema always names the version it wants explicitly, which is first in
+# tenv's detection order and so beats this file.
+python 3.14.7
+tenv 4.16.9
+jq 1.8.2
+shellcheck 0.11.0
+actionlint 1.7.12
+shfmt 3.12.0

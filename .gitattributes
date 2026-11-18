@@ -1,0 +1,4 @@
+# Normalize every tracked file to LF in the repository. The tooling writes LF and
+# asserts byte-for-byte determinism, so a platform-dependent checkout would make
+# every file look modified.
+* text=auto eol=lf

@@ -1,0 +1,11 @@
+# Keep the build context to what the image actually needs: the package, the manifest,
+# the tool pins and the scripts that read them. Everything else only slows the build or
+# risks baking a local artifact into a published image.
+*
+!pyproject.toml
+!README.md
+!providers.json
+!.tool-versions
+!src/
+!scripts/fetch-tenv.sh
+!scripts/fetch-jq.sh

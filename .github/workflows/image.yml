@@ -1,0 +1,167 @@
+# Build the container image, and publish it to the GitHub Container Registry.
+#
+# A pull request builds both architectures and pushes nothing, so a broken Dockerfile
+# is caught in review rather than after merge.
+name: image
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  pull_request:
+  workflow_dispatch:
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read # The default; the build job widens it to push.
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/tfschema
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read # Reading the checkout is all the build itself needs.
+      packages: write # Pushing the image; a pull request build never reaches that step.
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        # Nothing here pushes, so the token has no reason to stay in .git/config,
+        # where a later step could pick it up or attach it to an artifact.
+        with:
+          persist-credentials: false
+
+      # The image and the lint toolchain share one Python pin, so the two cannot
+      # drift into "works locally, fails in the image".
+      - name: Read the pinned Python version
+        id: python
+        run: |
+          echo "version=$(awk '/^python /{print $2}' .tool-versions)" >>"$GITHUB_OUTPUT"
+
+      # Read here as well as in the build, so the smoke test can assert the image
+      # carries the version this repository pinned rather than whatever it got.
+      - name: Read the pinned jq version
+        id: jq
+        run: |
+          echo "version=$(awk '/^jq /{print $2}' .tool-versions)" >>"$GITHUB_OUTPUT"
+
+      # Emulation is for the arm64 build. The only thing it runs is a curl, a
+      # checksum and a pip install of a pure-Python package, so the cost is small.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Describe the image
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # latest only on the default branch, and the commit always, so a running
+          # container can be traced back to the code that produced it.
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Sign in to the registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build every platform, and push unless this is a pull request
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            PYTHON_VERSION=${{ steps.python.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # A second build, for the runner's own architecture only, because buildx cannot
+      # load a multi-platform manifest list into the docker daemon. The layer cache
+      # makes it nearly free, and it is what proves the entry point actually works:
+      # that the package metadata is installed, so --version reports a real version
+      # rather than falling back to "dev", and that the manifest travels in the image.
+      - name: Build for this runner and check it runs
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: tfschema:smoke
+          build-args: |
+            PYTHON_VERSION=${{ steps.python.outputs.version }}
+          cache-from: type=gha
+
+      - name: Run it
+        env:
+          JQ: ${{ steps.jq.outputs.version }}
+        run: |
+          docker run --rm tfschema:smoke --version
+          docker run --rm tfschema:smoke lenses
+
+          # jq travels in the image so a --format json query can be answered in the
+          # same container rather than piped back to a host that may not have it.
+          # The entrypoint is still tfschema, so a pipeline needs a shell — which is
+          # the form the README documents, and therefore the form worth testing.
+          version="$(docker run --rm --entrypoint jq tfschema:smoke --version)"
+          printf 'image carries %s\n' "$version"
+          if [[ "$version" != "jq-${JQ}" ]]; then
+            echo "expected jq-${JQ} in the image, got ${version}" >&2
+            exit 1
+          fi
+          docker run --rm --entrypoint sh tfschema:smoke -c \
+            'printf %s "{\"schema_version\":1}" | jq --exit-status .schema_version'
+
+          # Proves the manifest travels in the image and is not shadowed by a volume
+          # mounted at the work root, which is what anybody keeping their downloads
+          # between runs will mount.
+          docker run --rm --volume tfschema-work:/work tfschema:smoke validate
+
+          # The work root must be writable AND executable: a provider plugin is a
+          # downloaded executable, and on a noexec mount terraform init succeeds and
+          # then fails to launch it with a bare permission error. Asserting on the
+          # message, not just the exit status, is the point — the whole value of the
+          # check is that it names the cause and the remedy.
+          output="$(docker run --rm --tmpfs /work:noexec tfschema:smoke prepare 2>&1 || true)"
+          printf '%s\n' "$output"
+          if ! printf '%s' "$output" | grep --quiet noexec; then
+            echo "a noexec work root should be refused by name" >&2
+            exit 1
+          fi
+
+      - name: Summarize
+        if: always()
+        env:
+          PUSHED: ${{ github.event_name != 'pull_request' }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          PYTHON: ${{ steps.python.outputs.version }}
+        run: |
+          {
+            printf '## image\n\n'
+            printf '| | |\n| --- | --- |\n'
+            printf '| python | %s |\n' "$PYTHON"
+            printf '| platforms | %s |\n' "$PLATFORMS"
+            printf '| pushed | %s |\n' "$PUSHED"
+            printf '\n'
+            printf '```\n'
+            printf '%s\n' "$TAGS"
+            printf '```\n'
+          } >>"$GITHUB_STEP_SUMMARY"

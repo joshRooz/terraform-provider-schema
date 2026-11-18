@@ -1,0 +1,85 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tfschema"
+# Still prototyping: 0.1.0 is reserved for the first release, once the abstractions,
+# the documentation and the capabilities have settled. Setuptools normalizes this to
+# PEP 440's 0.1.0.dev0, so that is what an installed build reports; a checkout reports
+# what git describe says, and the first tag is the first thing to claim 0.1.0 itself.
+version = "0.1.0-dev"
+description = "Diff Terraform provider schemas, across a matrix of Terraform versions"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MPL-2.0"
+
+# No runtime dependencies, deliberately. Everything this package does is JSON
+# handling, semantic version comparison, HTTP GET and subprocess, all of which the
+# standard library covers. A tool that cannot run on a bare Python interpreter is a
+# tool nobody can run in ten years.
+dependencies = []
+
+[project.scripts]
+tfschema = "tfschema.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest==9.1.1", "ruff==0.16.5", "mypy==2.3.1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "A",    # shadowing a builtin
+  "ARG",  # unused argument
+  "B",    # likely bugs
+  "C4",   # comprehension clarity
+  "DTZ",  # naive datetime
+  "E",    # pycodestyle errors
+  "ERA",  # commented-out code
+  "F",    # pyflakes
+  "I",    # import order
+  "N",    # naming
+  "PL",   # pylint subset
+  "PTH",  # pathlib over os.path
+  "RET",  # return clarity
+  "RUF",
+  "S",    # security lint
+  "SIM",  # simplification
+  "T20",  # stray print
+  "TRY",  # exception antipatterns
+  "UP",   # outdated idiom
+  "W",    # pycodestyle warnings
+]
+# Errors in this package must say what was being attempted and with which value, so
+# the message belongs at the raise site rather than hoisted into a variable.
+ignore = ["TRY003"]
+
+[tool.ruff.lint.per-file-ignores]
+# The command line interface is the layer that prints; nothing below it does.
+"src/tfschema/cli.py" = ["T20"]
+"src/tfschema/commands/*.py" = ["T20"]
+# Assertions and literal expectations are the point of a test, and a test that drives
+# a subprocess names the program it runs on purpose. A fake standing in for a protocol
+# must keep the real signature, arguments it ignores included.
+"tests/*" = ["S101", "PLR2004", "S603", "S607", "ARG001", "ARG002"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src", "tests"]
+strict = true
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q --strict-markers --strict-config"

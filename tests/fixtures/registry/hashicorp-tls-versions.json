@@ -1,0 +1,1623 @@
+{
+  "id": "hashicorp/tls",
+  "versions": [
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "s390x",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.4.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "3.2.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "4.0",
+        "5.0"
+      ],
+      "version": "2.1.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "4.0",
+        "5.0"
+      ],
+      "version": "2.1.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.2.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "s390x",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.4.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        }
+      ],
+      "protocols": [
+        "4.0",
+        "5.0"
+      ],
+      "version": "2.0.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "3.2.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "3.3.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "3.1.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "4.0",
+        "5.0"
+      ],
+      "version": "2.0.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.3"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "4"
+      ],
+      "version": "1.0.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        }
+      ],
+      "protocols": [
+        "4"
+      ],
+      "version": "1.0.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.1.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.4"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "3.4.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "s390x",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.3.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "4"
+      ],
+      "version": "1.1.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "3.0.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.2"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "s390x",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.4.2"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        }
+      ],
+      "protocols": [
+        "4.0",
+        "5.0"
+      ],
+      "version": "2.2.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.5"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "4"
+      ],
+      "version": "1.2.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "solaris"
+        },
+        {
+          "arch": "386",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "openbsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        }
+      ],
+      "protocols": [
+        "4"
+      ],
+      "version": "0.1.0"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.2.1"
+    },
+    {
+      "platforms": [
+        {
+          "arch": "arm64",
+          "os": "linux"
+        },
+        {
+          "arch": "arm",
+          "os": "linux"
+        },
+        {
+          "arch": "386",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "darwin"
+        },
+        {
+          "arch": "386",
+          "os": "windows"
+        },
+        {
+          "arch": "amd64",
+          "os": "linux"
+        },
+        {
+          "arch": "amd64",
+          "os": "windows"
+        },
+        {
+          "arch": "386",
+          "os": "freebsd"
+        },
+        {
+          "arch": "arm64",
+          "os": "darwin"
+        },
+        {
+          "arch": "arm",
+          "os": "freebsd"
+        },
+        {
+          "arch": "amd64",
+          "os": "freebsd"
+        }
+      ],
+      "protocols": [
+        "5.0"
+      ],
+      "version": "4.0.6"
+    }
+  ],
+  "warnings": null
+}
