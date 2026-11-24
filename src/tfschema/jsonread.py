@@ -114,6 +114,17 @@ def read_sequence(obj: Mapping[str, object], key: str, where: str) -> Sequence[o
     return read_list(read_at(obj, key, where), f"{where}.{key}")
 
 
+def mapping(value: object) -> Mapping[str, object]:
+    """Read an object leniently: anything that is not one is empty.
+
+    The one reader here that does not refuse what it is given, because a comparison
+    asks about two documents at once and absent, empty and the wrong type all mean
+    the same thing to it: there is nothing on that side to compare. Refusing instead
+    would turn a provider that omits a section into an error rather than a diff.
+    """
+    return value if isinstance(value, dict) else {}
+
+
 def reject_duplicates(values: Sequence[object], where: str, noun: str) -> None:
     """Reject a repeated entry in a declared list.
 

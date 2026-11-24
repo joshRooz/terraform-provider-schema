@@ -49,8 +49,12 @@ splitter testable with no Terraform.
 | `terraform` | the only code that runs Terraform |
 | `materialize` | one side of a comparison: generate, then validate |
 | `split` / `merge` | document to file tree and back |
+| `shapes` | what Terraform's document contains, and what becomes of each field |
 | `rows` | one observed change, and the closed change vocabulary |
+| `labels` | how a type is written in a row: the shape, not the expression |
 | `changes` | the comparison itself, a pure function of two documents |
+| `identities` | comparing what an `import` block names a resource by |
+| `signatures` | comparing the call shape a provider function offers |
 | `diff` | a comparison along either axis, at three levels of detail |
 | `color` | whether output is colored at all, and the one palette if it is |
 | `table` | those rows as aligned columns, for a reader rather than `awk` |

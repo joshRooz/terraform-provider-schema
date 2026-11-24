@@ -14,12 +14,15 @@ import shutil
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tfschema import manifest as manifest_reader
+from tfschema.changes import compare
 from tfschema.manifest import DEFAULT_MANIFEST
 from tfschema.materialize import Material
+from tfschema.rows import Context
 from tfschema.scope import Cell, Manifest
 from tfschema.semver import Version
 
@@ -29,6 +32,47 @@ REGISTRY_FIXTURES = FIXTURES / "registry"
 
 RANDOM_ADDRESS = "registry.terraform.io/hashicorp/random"
 TLS_ADDRESS = "registry.terraform.io/hashicorp/tls"
+
+
+#: The transition the comparison tests describe, which is the one the fixtures hold.
+COMPARISON = Context(
+    lens="1.17",
+    provider="hashicorp/random",
+    to_version=Version.parse("3.9.1"),
+    from_version=Version.parse("3.8.0"),
+)
+
+
+def document(**sections: Any) -> dict[str, Any]:
+    """A schema document holding the sections a test cares about and nothing else."""
+    return {"format_version": "1.0", "provider_schemas": {RANDOM_ADDRESS: sections}}
+
+
+def resource(**attributes: Any) -> dict[str, Any]:
+    """One object of the commonest shape: a version and a block holding attributes."""
+    return {"version": 0, "block": {"attributes": attributes}}
+
+
+def block(nesting: str = "list", **inner: Any) -> dict[str, Any]:
+    """One nested block, as a provider served over either protocol declares it."""
+    return {"nesting_mode": nesting, "block": {"attributes": inner}}
+
+
+def nested(mode: str = "single", **attributes: Any) -> dict[str, Any]:
+    """One attribute nesting a structural object, which needs plugin protocol 6."""
+    return {"nested_type": {"nesting_mode": mode, "attributes": attributes}}
+
+
+def rows(before: object, after: object) -> list[tuple[str, str, str, str, str]]:
+    """Each row reduced to what a reader cares about.
+
+    Shared by every comparison test, because four of them now walk a different shape
+    of object and all of them read the result the same way.
+    """
+    return [
+        (row.section, row.name, row.path, row.change, f"{row.before}->{row.after}")
+        for row in compare(before, after, COMPARISON)
+    ]
 
 
 def repository_manifest() -> Manifest:

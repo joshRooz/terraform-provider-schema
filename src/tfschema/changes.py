@@ -16,11 +16,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
+from tfschema import identities, signatures
+from tfschema.jsonread import mapping
+from tfschema.labels import attribute_type, object_fields, type_label
 from tfschema.rows import Context, Location, Row, RowError, Target, row
 from tfschema.shapes import (
     ATTRIBUTE_FLAGS,
     FUNCTION,
-    IDENTITY_FLAGS,
     IDENTITY_SCHEMA,
     SECTION_SHAPES,
     SINGULAR_SECTIONS,
@@ -61,8 +63,8 @@ def _section(old: object, new: object, section: str, context: Context) -> Iterab
             yield from _object(old, new, Location(context, section, section))
         return
 
-    old_objects = _mapping(old)
-    new_objects = _mapping(new)
+    old_objects = mapping(old)
+    new_objects = mapping(new)
     for name in sorted(set(old_objects) | set(new_objects)):
         location = Location(context, section, name)
         if name not in new_objects:
@@ -87,123 +89,29 @@ def _object(
     store are a version and a block, an identity is a version and bare attributes,
     and the two have no field in common to tell them apart by.
     """
-    shape = SECTION_SHAPES.get(location.section)
-    if shape == IDENTITY_SCHEMA.name:
-        yield from _identity(old, new, location)
-        return
-    if shape == FUNCTION.name:
-        yield from _function(old, new, location)
-        return
-    yield from _schema(old, new, location)
-
-
-def _function(
-    old: Mapping[str, object], new: Mapping[str, object], location: Location
-) -> Iterable[Row]:
-    """Compare one provider-defined function: its signature, and its deprecation.
-
-    A signature is one row rather than one per parameter, because the contract a
-    caller has with a function is the whole of it: how many arguments, of what types,
-    in what order, and what comes back. A call site is positional, so a parameter's
-    name is documentation and its position is the obligation - which also means that
-    reordering two arguments of the same type is not expressible in the schema at all,
-    any more than the set of values an argument accepts is.
-    """
-    yield from _deprecation(old, new, "", location, Target.OBJECT)
-
-    before, after = signature(old), signature(new)
-    if before != after:
-        yield row(location, "", "signature_changed", before=before, after=after)
-
-
-def signature(schema: object) -> str:
-    """One function signature as a caller writes the call: ``(string, bool) -> string``.
-
-    A variadic tail is marked ``...``, which is Terraform's own notation for it in a
-    function's documentation rather than one invented here. Public for the same reason
-    :func:`type_label` is: it is the vocabulary a row is read in.
-    """
-    function = _mapping(schema)
-    parameters = function.get("parameters")
-    parts = (
-        [type_label(_mapping(parameter).get("type")) for parameter in parameters]
-        if isinstance(parameters, list)
-        else []
-    )
-
-    variadic = function.get("variadic_parameter")
-    if isinstance(variadic, dict):
-        parts.append(f"{type_label(variadic.get('type'))}...")
-
-    return f"({', '.join(parts)}) -> {type_label(function.get('return_type'))}"
-
-
-def _identity(
-    old: Mapping[str, object], new: Mapping[str, object], location: Location
-) -> Iterable[Row]:
-    """Compare one resource identity: its version, and the fields an import names.
-
-    This is the surface an ``import`` block addresses a resource by, so a change here
-    changes what a practitioner has to write to adopt something that already exists.
-    It holds attributes directly, with no block, which is why it is walked apart from
-    a schema rather than through it.
-    """
     yield from _schema_version(old, new, location)
 
-    old_attributes = _mapping(old.get("attributes"))
-    new_attributes = _mapping(new.get("attributes"))
-    for name in sorted(set(old_attributes) | set(new_attributes)):
-        path = location.at(name)
-        if name not in new_attributes:
-            yield row(
-                location, path, "attribute_removed", before=_identity_type(old_attributes[name])
-            )
-        elif name not in old_attributes:
-            yield row(location, path, "attribute_added", after=_identity_type(new_attributes[name]))
-        else:
-            yield from _identity_attribute(
-                _mapping(old_attributes[name]), _mapping(new_attributes[name]), path, location
-            )
-
-
-def _identity_attribute(
-    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
-) -> Iterable[Row]:
-    """One field of an identity: its type, and whether an import must supply it.
-
-    Terraform marshals the two flags from the same ``Required`` and ``Optional`` an
-    ordinary attribute carries and renames them, because what they govern is import
-    rather than configuration. The rows keep the rename: "mandatory to configure" and
-    "mandatory to import" are different obligations, and a query asks about one.
-    """
-    for flag in IDENTITY_FLAGS:
-        was, now = bool(old.get(flag)), bool(new.get(flag))
-        if was != now:
-            yield row(location, path, f"{flag}_set" if now else f"{flag}_cleared")
-
-    before, after = _identity_type(old), _identity_type(new)
-    if before != after:
-        yield row(location, path, "type_changed", before=before, after=after)
-
-
-def _identity_type(schema: object) -> str:
-    """An identity field's type. It is always a plain one: identities do not nest."""
-    return type_label(_mapping(schema).get("type"))
+    shape = SECTION_SHAPES.get(location.section)
+    if shape == IDENTITY_SCHEMA.name:
+        yield from identities.compare(old, new, location)
+    elif shape == FUNCTION.name:
+        # A function wears its deprecation itself; every other shape wears it on the
+        # block, which is where _schema reads it from.
+        yield from _deprecation(old, new, "", location, Target.OBJECT)
+        yield from signatures.compare(old, new, location)
+    else:
+        yield from _schema(old, new, location)
 
 
 def _schema(
     old: Mapping[str, object], new: Mapping[str, object], location: Location
 ) -> Iterable[Row]:
-    """Compare one object: its schema version, and the block where most findings live.
+    """Compare the block of one object, which is where most findings live.
 
     The shape behind a resource, a data source, an ephemeral resource, a list
     resource, a state store, an action and the provider's own configuration. An action
-    carries only a block and the provider only a version of zero, and both are read
-    here rather than special-cased, because the fields they do not have cost nothing
-    to look for.
+    carries only a block, and that costs nothing to look for.
     """
-    yield from _schema_version(old, new, location)
-
     old_block, new_block = old.get("block"), new.get("block")
     if isinstance(old_block, dict) and isinstance(new_block, dict):
         # The empty path is the object itself, which is what it means for every other
@@ -253,71 +161,20 @@ def _block(
 def _attributes(
     old: Mapping[str, object], new: Mapping[str, object], location: Location
 ) -> Iterable[Row]:
-    old_attributes = _mapping(old.get("attributes"))
-    new_attributes = _mapping(new.get("attributes"))
+    old_attributes = mapping(old.get("attributes"))
+    new_attributes = mapping(new.get("attributes"))
     for name in sorted(set(old_attributes) | set(new_attributes)):
         path = location.at(name)
         if name not in new_attributes:
             yield row(
-                location, path, "attribute_removed", before=_attribute_type(old_attributes[name])
+                location, path, "attribute_removed", before=attribute_type(old_attributes[name])
             )
         elif name not in old_attributes:
-            yield row(
-                location, path, "attribute_added", after=_attribute_type(new_attributes[name])
-            )
+            yield row(location, path, "attribute_added", after=attribute_type(new_attributes[name]))
         else:
             yield from _attribute(
-                _mapping(old_attributes[name]), _mapping(new_attributes[name]), path, location
+                mapping(old_attributes[name]), mapping(new_attributes[name]), path, location
             )
-
-
-def _attribute_type(schema: object) -> str:
-    """The declared type of one attribute, for an add or a remove to carry.
-
-    An added argument carries the type a module author now has to write, and a
-    removed one the type they had. Without it, answering "added as what?" means
-    reading a patch: a second command, at a different level of detail.
-
-    An attribute carries a type expression or a structural object, never both, so
-    this answers for either. The two are written the same way in a configuration -
-    ``thing = { ... }`` - and a reader should not have to know which plugin protocol
-    the provider served in order to read the row.
-    """
-    nested = nested_label(schema)
-    return type_label(_mapping(schema).get("type")) if nested is None else nested
-
-
-def nested_label(schema: object) -> str | None:
-    """The type of an attribute that nests a structural object, else ``None``.
-
-    Terraform computes it from the nesting mode: the object itself when a single one
-    is nested, and a collection of that object otherwise. Reporting the same labels
-    an object-typed attribute reports is not a convenience - it is the type
-    Terraform gives the attribute, so a row names what the attribute is rather than
-    how the provider happened to declare it.
-
-    Public because a reader of this module needs the mapping to hand, and because
-    ``type_label`` beside it is public for the same reason.
-    """
-    nested = _mapping(schema).get("nested_type")
-    if not isinstance(nested, dict):
-        return None
-    nesting = str(nested.get("nesting_mode") or "")
-    # An unrecognized mode keeps its own name rather than being guessed at, exactly
-    # as a block's does: Terraform can emit "invalid" for a zero value.
-    return _NESTED_LABELS.get(nesting, nesting)
-
-
-#: How Terraform's own Object.specType reads a nesting mode, which is what makes
-#: ``list(object)`` the honest label for a list-nested attribute rather than an
-#: analogy. ``group`` is absent deliberately: the protocol has no such mode for an
-#: object, only for a block, so a provider cannot send one.
-_NESTED_LABELS = {
-    "single": "object",
-    "list": "list(object)",
-    "set": "set(object)",
-    "map": "map(object)",
-}
 
 
 def _deprecation(
@@ -360,7 +217,7 @@ def _attribute(
 
     yield from _deprecation(old, new, path, location, Target.ATTRIBUTE)
 
-    before, after = _attribute_type(old), _attribute_type(new)
+    before, after = attribute_type(old), attribute_type(new)
     if before != after:
         yield row(location, path, "type_changed", before=before, after=after)
 
@@ -421,8 +278,8 @@ def _object_fields(
 def _nested_blocks(
     old: Mapping[str, object], new: Mapping[str, object], location: Location
 ) -> Iterable[Row]:
-    old_blocks = _mapping(old.get("block_types"))
-    new_blocks = _mapping(new.get("block_types"))
+    old_blocks = mapping(old.get("block_types"))
+    new_blocks = mapping(new.get("block_types"))
     for name in sorted(set(old_blocks) | set(new_blocks)):
         path = location.at(name)
         if name not in new_blocks:
@@ -432,7 +289,7 @@ def _nested_blocks(
             yield row(location, path, "block_added", after=_nesting(new_blocks[name]))
             continue
         yield from _nested_block(
-            _mapping(old_blocks[name]), _mapping(new_blocks[name]), path, location
+            mapping(old_blocks[name]), mapping(new_blocks[name]), path, location
         )
 
 
@@ -446,7 +303,7 @@ def _nesting(block: object) -> str:
     value per side, and a block that arrives with a bound nobody can see is a smaller
     surprise than a row that quietly reports two things.
     """
-    return str(_mapping(block).get("nesting_mode") or "")
+    return str(mapping(block).get("nesting_mode") or "")
 
 
 def _nested_block(
@@ -474,38 +331,3 @@ def _nested_block(
     if isinstance(inner_old, dict) and isinstance(inner_new, dict):
         yield from _deprecation(inner_old, inner_new, path, location, Target.BLOCK)
         yield from _block(inner_old, inner_new, location.inside(path))
-
-
-def type_label(expression: object) -> str:
-    """A type as its constructor chain, stopping at object fields.
-
-    ``list(object)`` rather than the whole nested expression. The full type stays
-    reconstructable from the schema files; what belongs in a row is the shape.
-    """
-    if isinstance(expression, str):
-        return expression
-    if isinstance(expression, list) and expression:
-        head = expression[0]
-        if head == "object":
-            return "object"
-        if head in ("list", "set", "map") and len(expression) > 1:
-            return f"{head}({type_label(expression[1])})"
-        return str(head)
-    return "" if expression is None else str(expression)
-
-
-def object_fields(expression: object) -> Mapping[str, object] | None:
-    """The fields of an object type, reached through any collection wrappers."""
-    current = expression
-    while isinstance(current, list) and len(current) > 1 and current[0] in ("list", "set", "map"):
-        current = current[1]
-    if isinstance(current, list) and len(current) > 1 and current[0] == "object":
-        fields = current[1]
-        if isinstance(fields, dict):
-            return fields
-    return None
-
-
-def _mapping(value: object) -> Mapping[str, object]:
-    """Treat anything that is not an object as empty, which is what absent means here."""
-    return value if isinstance(value, dict) else {}
