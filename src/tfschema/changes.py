@@ -19,6 +19,7 @@ from collections.abc import Iterable, Mapping
 from tfschema.rows import Context, Location, Row, RowError, Target, row
 from tfschema.shapes import (
     ATTRIBUTE_FLAGS,
+    FUNCTION,
     IDENTITY_FLAGS,
     IDENTITY_SCHEMA,
     SECTION_SHAPES,
@@ -86,10 +87,55 @@ def _object(
     store are a version and a block, an identity is a version and bare attributes,
     and the two have no field in common to tell them apart by.
     """
-    if SECTION_SHAPES.get(location.section) == IDENTITY_SCHEMA.name:
+    shape = SECTION_SHAPES.get(location.section)
+    if shape == IDENTITY_SCHEMA.name:
         yield from _identity(old, new, location)
         return
+    if shape == FUNCTION.name:
+        yield from _function(old, new, location)
+        return
     yield from _schema(old, new, location)
+
+
+def _function(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    """Compare one provider-defined function: its signature, and its deprecation.
+
+    A signature is one row rather than one per parameter, because the contract a
+    caller has with a function is the whole of it: how many arguments, of what types,
+    in what order, and what comes back. A call site is positional, so a parameter's
+    name is documentation and its position is the obligation - which also means that
+    reordering two arguments of the same type is not expressible in the schema at all,
+    any more than the set of values an argument accepts is.
+    """
+    yield from _deprecation(old, new, "", location, Target.OBJECT)
+
+    before, after = signature(old), signature(new)
+    if before != after:
+        yield row(location, "", "signature_changed", before=before, after=after)
+
+
+def signature(schema: object) -> str:
+    """One function signature as a caller writes the call: ``(string, bool) -> string``.
+
+    A variadic tail is marked ``...``, which is Terraform's own notation for it in a
+    function's documentation rather than one invented here. Public for the same reason
+    :func:`type_label` is: it is the vocabulary a row is read in.
+    """
+    function = _mapping(schema)
+    parameters = function.get("parameters")
+    parts = (
+        [type_label(_mapping(parameter).get("type")) for parameter in parameters]
+        if isinstance(parameters, list)
+        else []
+    )
+
+    variadic = function.get("variadic_parameter")
+    if isinstance(variadic, dict):
+        parts.append(f"{type_label(variadic.get('type'))}...")
+
+    return f"({', '.join(parts)}) -> {type_label(function.get('return_type'))}"
 
 
 def _identity(
@@ -150,8 +196,11 @@ def _schema(
 ) -> Iterable[Row]:
     """Compare one object: its schema version, and the block where most findings live.
 
-    A function has no block, so it contributes nothing beyond its own existence until
-    there is a reason to model signatures.
+    The shape behind a resource, a data source, an ephemeral resource, a list
+    resource, a state store, an action and the provider's own configuration. An action
+    carries only a block and the provider only a version of zero, and both are read
+    here rather than special-cased, because the fields they do not have cost nothing
+    to look for.
     """
     yield from _schema_version(old, new, location)
 

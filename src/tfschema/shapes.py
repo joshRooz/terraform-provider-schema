@@ -164,14 +164,10 @@ ACTION_SCHEMA = Shape(
 #: A provider-defined function's signature.
 FUNCTION = Shape(
     name="function",
-    compared=frozenset(),
+    compared=frozenset({"return_type", "parameters", "variadic_parameter", "deprecation_message"}),
     ignored={
         "description": PROSE,
         "summary": PROSE,
-        "return_type": NOT_YET,
-        "parameters": NOT_YET,
-        "variadic_parameter": NOT_YET,
-        "deprecation_message": NOT_YET,
     },
     children={
         "parameters": (Holding.LIST, "parameter"),
@@ -183,11 +179,10 @@ FUNCTION = Shape(
 #: parameter's name is documentation and its position is the contract.
 PARAMETER = Shape(
     name="parameter",
-    compared=frozenset(),
+    compared=frozenset({"type"}),
     ignored={
         "name": "a caller supplies arguments by position, so the name is documentation",
         "description": PROSE,
-        "type": NOT_YET,
         "is_nullable": "no settled notation for it, and no measured provider sets it",
     },
 )
