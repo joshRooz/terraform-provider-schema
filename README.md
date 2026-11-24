@@ -26,6 +26,11 @@ As an example, one AWS provider binary crossing various Terraform minor versions
 | 1.14 | `list_resource_schemas`, `action_schemas` |
 | 1.15 | `deprecation_message` text |
 
+Because that list grows, what the document contains is declared in one place, field by
+field, with a reason beside each field this tool does not compare. A schema field a
+newer Terraform emits that is in neither list is named on stderr rather than skipped
+in silence, so an answer that is no longer complete says so.
+
 So "what changed in 6.73.0" may differ per Terraform version, and this tool
 supports building a matrix:
 

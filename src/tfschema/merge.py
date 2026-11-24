@@ -22,7 +22,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from tfschema.jsonread import DocumentError, read_json_file
-from tfschema.split import METADATA_FILENAME, SINGULAR_SECTIONS, CellMetadata
+from tfschema.shapes import SINGULAR_SECTIONS
+from tfschema.split import METADATA_FILENAME, CellMetadata
 
 
 def merge(source: Path) -> dict[str, object]:

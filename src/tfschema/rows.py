@@ -38,6 +38,7 @@ from enum import StrEnum
 
 from tfschema.errors import TfschemaError
 from tfschema.semver import Version
+from tfschema.shapes import ATTRIBUTE_FLAGS
 
 #: The column order, which the documented one-line queries depend on: ``change`` is
 #: the ninth field, so ``awk -F'\t' '$9=="required_set"'`` works as written. Adding
@@ -78,11 +79,8 @@ KINDS = {
     "resource_identity_schemas": "resource_identity",
     "list_resource_schemas": "list_resource",
     "action_schemas": "action",
+    "state_store_schemas": "state_store",
 }
-
-#: Boolean attribute flags, each yielding ``<flag>_set`` and ``<flag>_cleared``.
-#: These are the facts a module or a policy actually depends on.
-BOOLEAN_FLAGS = ("required", "optional", "computed", "sensitive", "write_only", "deprecated")
 
 
 class Target(StrEnum):
@@ -141,8 +139,11 @@ def _vocabulary() -> Mapping[str, Change]:
         Change("nesting_changed", Target.BLOCK, Direction.CHANGED),
         Change("min_items_changed", Target.BLOCK, Direction.CHANGED),
         Change("max_items_changed", Target.BLOCK, Direction.CHANGED),
-        *(Change(f"{flag}_set", Target.ATTRIBUTE, Direction.CHANGED) for flag in BOOLEAN_FLAGS),
-        *(Change(f"{flag}_cleared", Target.ATTRIBUTE, Direction.CHANGED) for flag in BOOLEAN_FLAGS),
+        *(Change(f"{flag}_set", Target.ATTRIBUTE, Direction.CHANGED) for flag in ATTRIBUTE_FLAGS),
+        *(
+            Change(f"{flag}_cleared", Target.ATTRIBUTE, Direction.CHANGED)
+            for flag in ATTRIBUTE_FLAGS
+        ),
     )
     return {entry.name: entry for entry in entries}
 

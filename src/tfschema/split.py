@@ -33,6 +33,7 @@ from pathlib import Path, PurePosixPath
 
 from tfschema.jsonread import DocumentError, read_mapping, require_mapping
 from tfschema.semver import Version
+from tfschema.shapes import SECTION_SHAPES, SINGULAR_SECTIONS
 
 #: Describes the tree it sits in, so an export explains itself and a change in
 #: Terraform's output format is one visible line rather than a silent rewrite.
@@ -45,26 +46,10 @@ METADATA_FILENAME = "_meta.json"
 #: agree, in :mod:`tfschema.manifest`.
 LAYOUT_VERSION = 1
 
-#: Sections Terraform is known to emit, measured by capturing one provider binary
-#: under every Terraform minor release from 1.6 to 1.17. A section is not merely
-#: additive data: each one appeared at a specific Terraform version, so an older
-#: lens is a narrower view of the same provider.
-KNOWN_SECTIONS = frozenset(
-    {
-        "provider",
-        "resource_schemas",
-        "data_source_schemas",
-        "functions",  # Terraform 1.8
-        "ephemeral_resource_schemas",  # 1.10
-        "resource_identity_schemas",  # 1.12
-        "list_resource_schemas",  # 1.14
-        "action_schemas",  # 1.14
-    }
-)
-
-#: The one section that holds a single schema rather than a map of named ones, so it
-#: becomes ``provider.json`` beside the section directories.
-SINGULAR_SECTIONS = frozenset({"provider"})
+#: Sections Terraform is known to emit, which is the set :mod:`tfschema.shapes`
+#: declares a shape for. Derived rather than restated, so that a Terraform release is
+#: written down once and both the export layout and the comparison read it there.
+KNOWN_SECTIONS = frozenset(SECTION_SHAPES)
 
 #: An allowlist, because these names become file names in an export. It excludes
 #: every character that is illegal or special on a Windows filesystem, path

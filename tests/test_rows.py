@@ -7,7 +7,6 @@ from dataclasses import replace
 import pytest
 
 from tfschema.rows import (
-    BOOLEAN_FLAGS,
     CHANGES,
     COLUMNS,
     KINDS,
@@ -23,6 +22,7 @@ from tfschema.rows import (
     row,
 )
 from tfschema.semver import Version
+from tfschema.shapes import ATTRIBUTE_FLAGS
 from tfschema.split import KNOWN_SECTIONS
 
 
@@ -66,8 +66,8 @@ def test_the_section_decides_the_kind_a_reader_sees() -> None:
 
 def test_an_unknown_section_keeps_its_own_name_rather_than_being_guessed_at() -> None:
     """A brand-new schema category is reported as Terraform spelled it."""
-    unknown = Location(context(), "state_store_schemas", "a")
-    assert row(unknown, "x", "required_set").kind == "state_store_schemas"
+    unknown = Location(context(), "wonder_schemas", "a")
+    assert row(unknown, "x", "required_set").kind == "wonder_schemas"
 
 
 def test_every_section_this_tooling_knows_has_a_kind() -> None:
@@ -99,9 +99,9 @@ def test_a_change_name_and_what_it_records_cannot_disagree() -> None:
 
 def test_the_vocabulary_covers_every_flag_both_ways() -> None:
     """Six flags, set and cleared, is what a policy question is written against."""
-    assert all(f"{flag}_set" in CHANGES for flag in BOOLEAN_FLAGS)
-    assert all(f"{flag}_cleared" in CHANGES for flag in BOOLEAN_FLAGS)
-    assert len(CHANGES) == 11 + 2 * len(BOOLEAN_FLAGS)
+    assert all(f"{flag}_set" in CHANGES for flag in ATTRIBUTE_FLAGS)
+    assert all(f"{flag}_cleared" in CHANGES for flag in ATTRIBUTE_FLAGS)
+    assert len(CHANGES) == 11 + 2 * len(ATTRIBUTE_FLAGS)
 
 
 def test_a_change_outside_the_vocabulary_is_refused() -> None:

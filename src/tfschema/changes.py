@@ -16,7 +16,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from tfschema.rows import BOOLEAN_FLAGS, Context, Location, Row, RowError, row
+from tfschema.rows import Context, Location, Row, RowError, row
+from tfschema.shapes import ATTRIBUTE_FLAGS
 
 
 def compare(before: object, after: object, context: Context) -> tuple[Row, ...]:
@@ -118,7 +119,7 @@ def _attribute_type(schema: object) -> str:
 def _attribute(
     old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
 ) -> Iterable[Row]:
-    for flag in BOOLEAN_FLAGS:
+    for flag in ATTRIBUTE_FLAGS:
         was, now = bool(old.get(flag)), bool(new.get(flag))
         if was != now:
             yield row(location, path, f"{flag}_set" if now else f"{flag}_cleared")

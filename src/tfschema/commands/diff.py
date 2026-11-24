@@ -14,6 +14,7 @@ This module reads the arguments and decides which comparisons to make.
 from __future__ import annotations
 
 import argparse
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -40,6 +41,7 @@ from tfschema.diff import Comparison, DiffError, compare
 from tfschema.eligibility import require
 from tfschema.scope import Cell, Manifest
 from tfschema.semver import Version
+from tfschema.shapes import unknown
 
 
 @dataclass(frozen=True)
@@ -197,8 +199,34 @@ def _diff(arguments: argparse.Namespace) -> int:
     # A format a program consumes is written undecorated whatever --color asked for,
     # because the escape sequence would land in the field or in the document.
     colors = palette(options.color if chosen.colored else "never")
+    _report_unknown(comparisons)
     chosen.write(Rendering(comparisons, colors, options.object_name))
     return 0
+
+
+def _report_unknown(comparisons: list[Comparison]) -> None:
+    """Say so, on stderr, if either side carries a schema field this tool cannot read.
+
+    A Terraform release that adds a field should not stop the comparison answering;
+    it should stop the answer claiming to be complete. On stderr because the answer
+    itself is on stdout, and a tab-separated field or a JSON document with a sentence
+    in it is worse than no warning at all.
+    """
+    found: set[str] = set()
+    for comparison in comparisons:
+        for side in (comparison.left, comparison.right):
+            found.update(unknown(side.document))
+    if not found:
+        return
+
+    # Named without color: this goes beside the error line cli.py writes, which is
+    # the one thing on stderr, and a palette chosen for stdout does not govern it.
+    print(
+        f"note: this Terraform emits schema field(s) tfschema does not read: "
+        f"{', '.join(sorted(found))}. The comparison is otherwise complete; "
+        f"--format patch shows them.",
+        file=sys.stderr,
+    )
 
 
 def _across_versions(manifest: Manifest, options: Options) -> list[Comparison]:
