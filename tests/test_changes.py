@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from tfschema.changes import compare, object_fields, type_label
-from tfschema.rows import CHANGES, Context, RowError
+from tfschema.rows import CHANGES, Context, RowError, Target
 from tfschema.semver import Version
 
 from .conftest import RANDOM_ADDRESS, load_fixture
@@ -353,3 +353,41 @@ def test_a_block_with_no_nesting_mode_is_not_invented() -> None:
     after = document(resource_schemas={"a": {"version": 0, "block": {"block_types": {}}}})
 
     assert rows(before, after) == [("resource_schemas", "a", "odd", "block_removed", "->")]
+
+
+def test_a_deprecated_object_is_reported_against_the_object_itself() -> None:
+    """The headline fact of many releases: this whole resource is on the way out."""
+    deprecated = resource(name={"type": "string"})
+    deprecated["block"].update({"deprecated": True, "deprecation_message": "use b"})
+    before = document(resource_schemas={"a": resource(name={"type": "string"})})
+    after = document(resource_schemas={"a": deprecated})
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "", "deprecated_set", "->"),
+        ("resource_schemas", "a", "", "deprecation_message_changed", "->use b"),
+    ]
+    assert {reported.target for reported in compare(before, after, CONTEXT)} == {Target.OBJECT}
+
+
+def test_a_deprecated_block_is_reported_against_that_block() -> None:
+    """The same two fields one level in, which is where aws declares two dozen."""
+    kept = {"nesting_mode": "list", "block": {"attributes": {}}}
+    gone = {"nesting_mode": "list", "block": {"attributes": {}, "deprecated": True}}
+    before = document(resource_schemas={"a": {"version": 0, "block": {"block_types": {"b": kept}}}})
+    after = document(resource_schemas={"a": {"version": 0, "block": {"block_types": {"b": gone}}}})
+
+    reported = compare(before, after, CONTEXT)
+    assert [(one.path, one.change, one.target) for one in reported] == [
+        ("b", "deprecated_set", Target.BLOCK)
+    ]
+
+
+def test_a_deprecated_attribute_still_reports_against_the_attribute() -> None:
+    """One fact at three targets; the attribute case is the one that already worked."""
+    before = document(resource_schemas={"a": resource(name={"type": "string"})})
+    after = document(resource_schemas={"a": resource(name={"type": "string", "deprecated": True})})
+
+    reported = compare(before, after, CONTEXT)
+    assert [(one.path, one.change, one.target) for one in reported] == [
+        ("name", "deprecated_set", Target.ATTRIBUTE)
+    ]

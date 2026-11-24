@@ -93,12 +93,10 @@ SCHEMA = Shape(
 #: an attribute carries, attached to a whole resource or to one of its blocks.
 BLOCK = Shape(
     name="block",
-    compared=frozenset({"attributes", "block_types"}),
+    compared=frozenset({"attributes", "block_types", "deprecated", "deprecation_message"}),
     ignored={
         "description": PROSE,
         "description_kind": PROSE,
-        "deprecated": NOT_YET,
-        "deprecation_message": NOT_YET,
     },
     children={
         "attributes": (Holding.MAP, "attribute"),

@@ -16,8 +16,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 
-from tfschema.rows import Context, Location, Row, RowError, row
+from tfschema.rows import Context, Location, Row, RowError, Target, row
 from tfschema.shapes import ATTRIBUTE_FLAGS
+
+#: The flags that belong to an attribute and nowhere else, so the generic loop can
+#: stay generic. Deprecation is handled with its message, because the two are one
+#: fact and Terraform attaches them in three places.
+_ATTRIBUTE_ONLY_FLAGS = tuple(flag for flag in ATTRIBUTE_FLAGS if flag != "deprecated")
 
 
 def compare(before: object, after: object, context: Context) -> tuple[Row, ...]:
@@ -75,6 +80,9 @@ def _schema(
     """
     old_block, new_block = old.get("block"), new.get("block")
     if isinstance(old_block, dict) and isinstance(new_block, dict):
+        # The empty path is the object itself, which is what it means for every other
+        # change too: a whole resource deprecated reads beside object_added.
+        yield from _deprecation(old_block, new_block, "", location, Target.OBJECT)
         yield from _block(old_block, new_block, location)
 
 
@@ -116,13 +124,23 @@ def _attribute_type(schema: object) -> str:
     return type_label(_mapping(schema).get("type"))
 
 
-def _attribute(
-    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
+def _deprecation(
+    old: Mapping[str, object],
+    new: Mapping[str, object],
+    path: str,
+    location: Location,
+    target: Target,
 ) -> Iterable[Row]:
-    for flag in ATTRIBUTE_FLAGS:
-        was, now = bool(old.get(flag)), bool(new.get(flag))
-        if was != now:
-            yield row(location, path, f"{flag}_set" if now else f"{flag}_cleared")
+    """The deprecated flag and its message, wherever the two are attached.
+
+    Terraform puts them on an object's own block, on a nested block and on an
+    attribute, with the same two fields each time, so this is one comparison called
+    from three places rather than three that could drift. The target is the caller's
+    because only the caller knows which of the three it is looking at.
+    """
+    was, now = bool(old.get("deprecated")), bool(new.get("deprecated"))
+    if was != now:
+        yield row(location, path, "deprecated_set" if now else "deprecated_cleared", target=target)
 
     old_message, new_message = old.get("deprecation_message"), new.get("deprecation_message")
     if old_message != new_message:
@@ -132,7 +150,19 @@ def _attribute(
             "deprecation_message_changed",
             before=str(old_message or ""),
             after=str(new_message or ""),
+            target=target,
         )
+
+
+def _attribute(
+    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
+) -> Iterable[Row]:
+    for flag in _ATTRIBUTE_ONLY_FLAGS:
+        was, now = bool(old.get(flag)), bool(new.get(flag))
+        if was != now:
+            yield row(location, path, f"{flag}_set" if now else f"{flag}_cleared")
+
+    yield from _deprecation(old, new, path, location, Target.ATTRIBUTE)
 
     old_type, new_type = old.get("type"), new.get("type")
     if type_label(old_type) != type_label(new_type):
@@ -229,6 +259,7 @@ def _nested_block(
 
     inner_old, inner_new = old.get("block"), new.get("block")
     if isinstance(inner_old, dict) and isinstance(inner_new, dict):
+        yield from _deprecation(inner_old, inner_new, path, location, Target.BLOCK)
         yield from _block(inner_old, inner_new, location.inside(path))
 
 

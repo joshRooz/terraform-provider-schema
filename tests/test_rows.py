@@ -11,6 +11,7 @@ from tfschema.rows import (
     COLUMNS,
     KINDS,
     MAX_VALUE,
+    TARGET_FREE,
     Context,
     Direction,
     Location,
@@ -117,6 +118,7 @@ def test_values_are_made_safe_for_a_tab_separated_line() -> None:
         "x",
         "deprecation_message_changed",
         after="use\ty\ninstead  please",
+        target=Target.ATTRIBUTE,
     ).to_tsv()
 
     assert len(written.split("\t")) == len(COLUMNS)
@@ -130,6 +132,7 @@ def test_a_long_value_is_truncated_rather_than_bloating_the_file() -> None:
         "x",
         "deprecation_message_changed",
         after="y" * (MAX_VALUE * 2),
+        target=Target.ATTRIBUTE,
     ).to_tsv()
 
     value = written.split("\t")[10]
@@ -179,3 +182,35 @@ def test_the_order_is_total_so_output_never_varies() -> None:
 def test_versions_order_semantically_not_lexically() -> None:
     rows = order([sample("3.10.0"), sample("3.9.0")])
     assert [str(entry.to_version) for entry in rows] == ["3.9.0", "3.10.0"]
+
+
+def test_the_changes_with_more_than_one_target_declare_none() -> None:
+    """Deprecation attaches to an object, a block and an attribute, so it names none."""
+    for name in TARGET_FREE:
+        assert CHANGES[name].target is None, name
+    assert all(
+        change.target is not None for name, change in CHANGES.items() if name not in TARGET_FREE
+    )
+
+
+def test_a_change_with_no_target_of_its_own_refuses_to_guess() -> None:
+    """Defaulting it would file a deprecated resource as a deprecated attribute."""
+    with pytest.raises(RowError, match="has to say which one it saw"):
+        row(Location(context(), "resource_schemas", "a"), "", "deprecated_set")
+
+
+def test_a_target_that_contradicts_the_vocabulary_is_refused() -> None:
+    """The vocabulary knows where required_set can occur; a caller cannot overrule it."""
+    with pytest.raises(RowError, match="cannot record object"):
+        row(
+            Location(context(), "resource_schemas", "a"),
+            "x",
+            "required_set",
+            target=Target.OBJECT,
+        )
+
+
+def test_a_target_that_agrees_with_the_vocabulary_is_accepted() -> None:
+    """So a walker can name the target of every row it builds, not only the open ones."""
+    location = Location(context(), "resource_schemas", "a")
+    assert row(location, "x", "required_set", target=Target.ATTRIBUTE).target is Target.ATTRIBUTE

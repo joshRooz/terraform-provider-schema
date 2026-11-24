@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from tfschema.color import Palette
-from tfschema.rows import Context, Location, Row, row
+from tfschema.rows import Context, Location, Row, Target, row
 from tfschema.semver import Version
 from tfschema.table import HEADINGS, render
 
@@ -112,6 +112,7 @@ def test_a_missing_side_keeps_the_arrow_so_the_direction_is_visible() -> None:
         "number",
         "deprecation_message_changed",
         after="gone",
+        target=Target.ATTRIBUTE,
     )
     lost = row(at("provider", "provider"), "features", "max_items_changed", before="1")
 

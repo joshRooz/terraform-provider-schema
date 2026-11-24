@@ -121,8 +121,18 @@ class Change:
     """
 
     name: str
-    target: Target
+    #: ``None`` where the same fact attaches at more than one target, so that the
+    #: walk that saw which one records it. Deprecation is the only such fact:
+    #: Terraform declares it on a whole object, on a nested block and on an
+    #: attribute, with the same two fields in all three places.
+    target: Target | None
     direction: Direction
+
+
+#: The changes whose target the walk supplies, because the fact has more than one.
+#: Named here rather than inferred, so that a reader of the vocabulary sees which
+#: entries are deliberately open and why.
+TARGET_FREE = frozenset({"deprecated_set", "deprecated_cleared", "deprecation_message_changed"})
 
 
 def _vocabulary() -> Mapping[str, Change]:
@@ -135,17 +145,22 @@ def _vocabulary() -> Mapping[str, Change]:
         Change("block_added", Target.BLOCK, Direction.ADDED),
         Change("block_removed", Target.BLOCK, Direction.REMOVED),
         Change("type_changed", Target.ATTRIBUTE, Direction.CHANGED),
-        Change("deprecation_message_changed", Target.ATTRIBUTE, Direction.CHANGED),
+        Change("deprecation_message_changed", None, Direction.CHANGED),
         Change("nesting_changed", Target.BLOCK, Direction.CHANGED),
         Change("min_items_changed", Target.BLOCK, Direction.CHANGED),
         Change("max_items_changed", Target.BLOCK, Direction.CHANGED),
-        *(Change(f"{flag}_set", Target.ATTRIBUTE, Direction.CHANGED) for flag in ATTRIBUTE_FLAGS),
+        *(Change(f"{flag}_set", _flag_target(flag), Direction.CHANGED) for flag in ATTRIBUTE_FLAGS),
         *(
-            Change(f"{flag}_cleared", Target.ATTRIBUTE, Direction.CHANGED)
+            Change(f"{flag}_cleared", _flag_target(flag), Direction.CHANGED)
             for flag in ATTRIBUTE_FLAGS
         ),
     )
     return {entry.name: entry for entry in entries}
+
+
+def _flag_target(flag: str) -> Target | None:
+    """An attribute flag's target, unless the same flag attaches elsewhere too."""
+    return None if f"{flag}_set" in TARGET_FREE else Target.ATTRIBUTE
 
 
 #: The closed vocabulary, by name. Closed is the point: it is what makes the file
@@ -259,9 +274,24 @@ class Row:
         )
 
 
-def row(location: Location, path: str, change: str, *, before: str = "", after: str = "") -> Row:
-    """Build one row, checking the change against the vocabulary as it goes."""
+def row(  # noqa: PLR0913 - four of the six are keyword-only, which is what the rule guards against
+    location: Location,
+    path: str,
+    change: str,
+    *,
+    before: str = "",
+    after: str = "",
+    target: Target | None = None,
+) -> Row:
+    """Build one row, checking the change against the vocabulary as it goes.
+
+    ``target`` is for the few changes that are the same fact at more than one target
+    and so cannot name theirs: the walk saw which, and says. For every other change
+    the vocabulary already knows, and a target that disagrees with it is refused
+    rather than written down.
+    """
     entry = change_named(change)
+    target = _target(entry, target)
     context = location.context
     return Row(
         lens=context.lens,
@@ -271,11 +301,27 @@ def row(location: Location, path: str, change: str, *, before: str = "", after: 
         section=location.section,
         name=location.object_name,
         path=path,
-        target=entry.target,
+        target=target,
         change=entry.name,
         before=before,
         after=after,
     )
+
+
+def _target(entry: Change, named: Target | None) -> Target:
+    """Which target a row records: the vocabulary's, or the walk's where it has none."""
+    if entry.target is None:
+        if named is None:
+            raise RowError(
+                f"{entry.name!r} is the same fact at more than one target, so the walk "
+                "has to say which one it saw"
+            )
+        return named
+    if named is not None and named is not entry.target:
+        raise RowError(
+            f"{entry.name!r} is always about {entry.target}, so it cannot record {named}"
+        )
+    return entry.target
 
 
 def change_named(change: str) -> Change:
