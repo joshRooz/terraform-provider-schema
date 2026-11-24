@@ -195,8 +195,51 @@ tfschema diff azurerm 3.117.1 4.0.0 --lens 1.17 --format tsv \
 
 The full vocabulary is closed and documented in `src/tfschema/rows.py`: object and
 attribute and block added or removed, `type_changed`, `nesting_changed`, the item
-count bounds, `deprecation_message_changed`, and `<flag>_set` / `<flag>_cleared` for
-each of `required`, `optional`, `computed`, `sensitive`, `write_only`, `deprecated`.
+count bounds, `schema_version_changed`, `signature_changed`,
+`deprecation_message_changed`, and `<flag>_set` / `<flag>_cleared` for each of
+`required`, `optional`, `computed`, `sensitive`, `write_only`, `deprecated`,
+`required_for_import` and `optional_for_import`.
+
+Three of those are about a whole object rather than something inside it, and the
+`target` column (`$8`) says so: `deprecated_set` on an object means the resource
+itself is on the way out, `schema_version_changed` means Terraform will upgrade
+existing state and then refuse the older provider, and `signature_changed` means a
+provider function no longer takes what it took.
+
+## What is this release telling me to stop using?
+
+The upgrade question, and the one a catalog asks first:
+
+```sh
+tfschema diff azurerm 4.76.0 5.14.0 --lens 1.17 --format tsv \
+  | awk -F'\t' '$9=="deprecated_set" && $8=="object" {print $5"\t"$6}'
+```
+```
+data_source  azurerm_spring_cloud_app
+data_source  azurerm_spring_cloud_service
+resource     azurerm_spring_cloud_accelerator
+resource     azurerm_spring_cloud_active_deployment
+resource     azurerm_spring_cloud_api_portal
+...
+```
+
+That is 31 objects in one release. Dropping the `$8` test widens it to every
+deprecation the release declares, including the ones on a single argument.
+
+And the changes you cannot roll back past, because Terraform upgrades stored state to
+the new version on first read:
+
+```sh
+tfschema diff azurerm 4.76.0 5.14.0 --lens 1.17 --format tsv \
+  | awk -F'\t' '$9=="schema_version_changed" {print $6"\t"$10" -> "$11}'
+```
+```
+azurerm_bot_channel_alexa                0 -> 1
+azurerm_bot_channel_direct_line_speech   0 -> 1
+azurerm_bot_channel_directline           0 -> 1
+azurerm_bot_channel_email                0 -> 1
+...
+```
 
 ## How do I feed this to a program?
 
