@@ -17,7 +17,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 
 from tfschema.rows import Context, Location, Row, RowError, Target, row
-from tfschema.shapes import ATTRIBUTE_FLAGS
+from tfschema.shapes import (
+    ATTRIBUTE_FLAGS,
+    IDENTITY_FLAGS,
+    IDENTITY_SCHEMA,
+    SECTION_SHAPES,
+    SINGULAR_SECTIONS,
+)
 
 #: The flags that belong to an attribute and nowhere else, so the generic loop can
 #: stay generic. Deprecation is handled with its message, because the two are one
@@ -49,9 +55,9 @@ def _provider_schema(document: object, context: Context) -> Mapping[str, object]
 
 def _section(old: object, new: object, section: str, context: Context) -> Iterable[Row]:
     """Compare one section, whether it holds a single schema or a map of named ones."""
-    if section == "provider":
+    if section in SINGULAR_SECTIONS:
         if isinstance(old, dict) and isinstance(new, dict):
-            yield from _schema(old, new, Location(context, section, "provider"))
+            yield from _object(old, new, Location(context, section, section))
         return
 
     old_objects = _mapping(old)
@@ -67,7 +73,76 @@ def _section(old: object, new: object, section: str, context: Context) -> Iterab
         else:
             before, after = old_objects[name], new_objects[name]
             if isinstance(before, dict) and isinstance(after, dict):
-                yield from _schema(before, after, location)
+                yield from _object(before, after, location)
+
+
+def _object(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    """Compare two objects according to the shape their section holds.
+
+    Which shape that is comes from :mod:`tfschema.shapes` rather than from guessing
+    at the document, because the section is what decides it: a resource and a state
+    store are a version and a block, an identity is a version and bare attributes,
+    and the two have no field in common to tell them apart by.
+    """
+    if SECTION_SHAPES.get(location.section) == IDENTITY_SCHEMA.name:
+        yield from _identity(old, new, location)
+        return
+    yield from _schema(old, new, location)
+
+
+def _identity(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    """Compare one resource identity: its version, and the fields an import names.
+
+    This is the surface an ``import`` block addresses a resource by, so a change here
+    changes what a practitioner has to write to adopt something that already exists.
+    It holds attributes directly, with no block, which is why it is walked apart from
+    a schema rather than through it.
+    """
+    yield from _schema_version(old, new, location)
+
+    old_attributes = _mapping(old.get("attributes"))
+    new_attributes = _mapping(new.get("attributes"))
+    for name in sorted(set(old_attributes) | set(new_attributes)):
+        path = location.at(name)
+        if name not in new_attributes:
+            yield row(
+                location, path, "attribute_removed", before=_identity_type(old_attributes[name])
+            )
+        elif name not in old_attributes:
+            yield row(location, path, "attribute_added", after=_identity_type(new_attributes[name]))
+        else:
+            yield from _identity_attribute(
+                _mapping(old_attributes[name]), _mapping(new_attributes[name]), path, location
+            )
+
+
+def _identity_attribute(
+    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
+) -> Iterable[Row]:
+    """One field of an identity: its type, and whether an import must supply it.
+
+    Terraform marshals the two flags from the same ``Required`` and ``Optional`` an
+    ordinary attribute carries and renames them, because what they govern is import
+    rather than configuration. The rows keep the rename: "mandatory to configure" and
+    "mandatory to import" are different obligations, and a query asks about one.
+    """
+    for flag in IDENTITY_FLAGS:
+        was, now = bool(old.get(flag)), bool(new.get(flag))
+        if was != now:
+            yield row(location, path, f"{flag}_set" if now else f"{flag}_cleared")
+
+    before, after = _identity_type(old), _identity_type(new)
+    if before != after:
+        yield row(location, path, "type_changed", before=before, after=after)
+
+
+def _identity_type(schema: object) -> str:
+    """An identity field's type. It is always a plain one: identities do not nest."""
+    return type_label(_mapping(schema).get("type"))
 
 
 def _schema(

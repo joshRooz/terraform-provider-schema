@@ -140,8 +140,8 @@ NESTED_TYPE = Shape(
 #: The identity of a managed resource: what ``import`` blocks name it by.
 IDENTITY_SCHEMA = Shape(
     name="identity_schema",
-    compared=frozenset({"version"}),
-    ignored={"attributes": NOT_YET},
+    compared=frozenset({"version", "attributes"}),
+    ignored={},
     children={"attributes": (Holding.MAP, "identity_attribute")},
 )
 
@@ -149,8 +149,8 @@ IDENTITY_SCHEMA = Shape(
 #: two import ones, and never a nested type.
 IDENTITY_ATTRIBUTE = Shape(
     name="identity_attribute",
-    compared=frozenset(),
-    ignored={"type": NOT_YET, "description": PROSE, **dict.fromkeys(IDENTITY_FLAGS, NOT_YET)},
+    compared=frozenset({"type", *IDENTITY_FLAGS}),
+    ignored={"description": PROSE},
 )
 
 #: An action, which carries a configuration block and nothing else.

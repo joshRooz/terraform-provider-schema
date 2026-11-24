@@ -23,7 +23,7 @@ from tfschema.rows import (
     row,
 )
 from tfschema.semver import Version
-from tfschema.shapes import ATTRIBUTE_FLAGS
+from tfschema.shapes import ATTRIBUTE_FLAGS, IDENTITY_FLAGS
 from tfschema.split import KNOWN_SECTIONS
 
 
@@ -102,7 +102,7 @@ def test_the_vocabulary_covers_every_flag_both_ways() -> None:
     """Six flags, set and cleared, is what a policy question is written against."""
     assert all(f"{flag}_set" in CHANGES for flag in ATTRIBUTE_FLAGS)
     assert all(f"{flag}_cleared" in CHANGES for flag in ATTRIBUTE_FLAGS)
-    assert len(CHANGES) == 12 + 2 * len(ATTRIBUTE_FLAGS)
+    assert len(CHANGES) == 12 + 2 * len(ATTRIBUTE_FLAGS) + 2 * len(IDENTITY_FLAGS)
 
 
 def test_a_change_outside_the_vocabulary_is_refused() -> None:

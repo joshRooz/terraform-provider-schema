@@ -38,7 +38,7 @@ from enum import StrEnum
 
 from tfschema.errors import TfschemaError
 from tfschema.semver import Version
-from tfschema.shapes import ATTRIBUTE_FLAGS
+from tfschema.shapes import ATTRIBUTE_FLAGS, IDENTITY_FLAGS
 
 #: The column order, which the documented one-line queries depend on: ``change`` is
 #: the ninth field, so ``awk -F'\t' '$9=="required_set"'`` works as written. Adding
@@ -154,6 +154,11 @@ def _vocabulary() -> Mapping[str, Change]:
         *(
             Change(f"{flag}_cleared", _flag_target(flag), Direction.CHANGED)
             for flag in ATTRIBUTE_FLAGS
+        ),
+        *(Change(f"{flag}_set", Target.ATTRIBUTE, Direction.CHANGED) for flag in IDENTITY_FLAGS),
+        *(
+            Change(f"{flag}_cleared", Target.ATTRIBUTE, Direction.CHANGED)
+            for flag in IDENTITY_FLAGS
         ),
     )
     return {entry.name: entry for entry in entries}
