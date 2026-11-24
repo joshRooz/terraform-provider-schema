@@ -119,11 +119,10 @@ BLOCK_TYPE = Shape(
 #: carries a type expression or a structural object, never the two.
 ATTRIBUTE = Shape(
     name="attribute",
-    compared=frozenset({"type", "deprecation_message", *ATTRIBUTE_FLAGS}),
+    compared=frozenset({"type", "nested_type", "deprecation_message", *ATTRIBUTE_FLAGS}),
     ignored={
         "description": PROSE,
         "description_kind": PROSE,
-        "nested_type": NOT_YET,
     },
     children={"nested_type": (Holding.ONE, "nested_type")},
 )
@@ -133,8 +132,8 @@ ATTRIBUTE = Shape(
 #: never further blocks.
 NESTED_TYPE = Shape(
     name="nested_type",
-    compared=frozenset(),
-    ignored={"attributes": NOT_YET, "nesting_mode": NOT_YET},
+    compared=frozenset({"attributes", "nesting_mode"}),
+    ignored={},
     children={"attributes": (Holding.MAP, "attribute")},
 )
 

@@ -153,8 +153,47 @@ def _attribute_type(schema: object) -> str:
     An added argument carries the type a module author now has to write, and a
     removed one the type they had. Without it, answering "added as what?" means
     reading a patch: a second command, at a different level of detail.
+
+    An attribute carries a type expression or a structural object, never both, so
+    this answers for either. The two are written the same way in a configuration -
+    ``thing = { ... }`` - and a reader should not have to know which plugin protocol
+    the provider served in order to read the row.
     """
-    return type_label(_mapping(schema).get("type"))
+    nested = nested_label(schema)
+    return type_label(_mapping(schema).get("type")) if nested is None else nested
+
+
+def nested_label(schema: object) -> str | None:
+    """The type of an attribute that nests a structural object, else ``None``.
+
+    Terraform computes it from the nesting mode: the object itself when a single one
+    is nested, and a collection of that object otherwise. Reporting the same labels
+    an object-typed attribute reports is not a convenience - it is the type
+    Terraform gives the attribute, so a row names what the attribute is rather than
+    how the provider happened to declare it.
+
+    Public because a reader of this module needs the mapping to hand, and because
+    ``type_label`` beside it is public for the same reason.
+    """
+    nested = _mapping(schema).get("nested_type")
+    if not isinstance(nested, dict):
+        return None
+    nesting = str(nested.get("nesting_mode") or "")
+    # An unrecognized mode keeps its own name rather than being guessed at, exactly
+    # as a block's does: Terraform can emit "invalid" for a zero value.
+    return _NESTED_LABELS.get(nesting, nesting)
+
+
+#: How Terraform's own Object.specType reads a nesting mode, which is what makes
+#: ``list(object)`` the honest label for a list-nested attribute rather than an
+#: analogy. ``group`` is absent deliberately: the protocol has no such mode for an
+#: object, only for a block, so a provider cannot send one.
+_NESTED_LABELS = {
+    "single": "object",
+    "list": "list(object)",
+    "set": "set(object)",
+    "map": "map(object)",
+}
 
 
 def _deprecation(
@@ -197,21 +236,38 @@ def _attribute(
 
     yield from _deprecation(old, new, path, location, Target.ATTRIBUTE)
 
-    old_type, new_type = old.get("type"), new.get("type")
-    if type_label(old_type) != type_label(new_type):
-        yield row(
-            location,
-            path,
-            "type_changed",
-            before=type_label(old_type),
-            after=type_label(new_type),
-        )
+    before, after = _attribute_type(old), _attribute_type(new)
+    if before != after:
+        yield row(location, path, "type_changed", before=before, after=after)
 
     # The decomposition that makes a row actionable: an attribute whose type is
     # an object is walked field by field, exactly as a block is.
+    old_type, new_type = old.get("type"), new.get("type")
     old_fields, new_fields = object_fields(old_type), object_fields(new_type)
     if old_fields is not None and new_fields is not None:
         yield from _object_fields(old_fields, new_fields, location.inside(path))
+
+    yield from _nested_attributes(old, new, path, location)
+
+
+def _nested_attributes(
+    old: Mapping[str, object], new: Mapping[str, object], path: str, location: Location
+) -> Iterable[Row]:
+    """Walk inside an attribute that nests a structural object.
+
+    The interior is attributes and only attributes - the protocol gives an object no
+    way to hold a block - and they are the same shape as any other attribute, which
+    is why this hands them to the same comparison rather than to a second one. It is
+    the attribute's answer to what :func:`_nested_block` does for a block.
+
+    Where it matters: a provider served over plugin protocol 6 may declare its whole
+    structure this way, so for awscc 59% of the attribute surface and for cloudflare
+    63% hangs off here, nested as deep as ten levels. For a provider served over
+    protocol 5 there is nothing to walk, because the protocol cannot express it.
+    """
+    old_nested, new_nested = old.get("nested_type"), new.get("nested_type")
+    if isinstance(old_nested, dict) and isinstance(new_nested, dict):
+        yield from _attributes(old_nested, new_nested, location.inside(path))
 
 
 def _object_fields(
