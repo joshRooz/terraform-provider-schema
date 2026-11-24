@@ -144,6 +144,7 @@ def _vocabulary() -> Mapping[str, Change]:
         Change("attribute_removed", Target.ATTRIBUTE, Direction.REMOVED),
         Change("block_added", Target.BLOCK, Direction.ADDED),
         Change("block_removed", Target.BLOCK, Direction.REMOVED),
+        Change("schema_version_changed", Target.OBJECT, Direction.CHANGED),
         Change("type_changed", Target.ATTRIBUTE, Direction.CHANGED),
         Change("deprecation_message_changed", None, Direction.CHANGED),
         Change("nesting_changed", Target.BLOCK, Direction.CHANGED),

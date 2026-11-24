@@ -382,6 +382,38 @@ def test_a_deprecated_block_is_reported_against_that_block() -> None:
     ]
 
 
+def test_a_schema_version_bump_is_reported_against_the_object() -> None:
+    """Terraform upgrades stored state to it, and refuses the older provider after."""
+    before = document(resource_schemas={"a": resource(name={"type": "string"})})
+    after = document(resource_schemas={"a": {"version": 1, "block": {"attributes": {}}}})
+
+    assert rows(before, after) == [
+        ("resource_schemas", "a", "", "schema_version_changed", "0->1"),
+        ("resource_schemas", "a", "name", "attribute_removed", "string->"),
+    ]
+
+
+def test_a_schema_version_bump_is_the_whole_change_when_nothing_else_moves() -> None:
+    """22 azurerm resources bumped only this, which left them out of the report."""
+    before = document(resource_schemas={"a": {"version": 0, "block": {"attributes": {}}}})
+    after = document(resource_schemas={"a": {"version": 1, "block": {"attributes": {}}}})
+
+    reported = compare(before, after, CONTEXT)
+    assert [(one.path, one.change, one.before, one.after, one.target) for one in reported] == [
+        ("", "schema_version_changed", "0", "1", Target.OBJECT)
+    ]
+
+
+def test_an_identity_schema_is_versioned_separately_from_its_resource() -> None:
+    """Terraform versions a resource's identity on its own, and aws has bumped twelve."""
+    before = document(resource_identity_schemas={"a": {"version": 0, "attributes": {}}})
+    after = document(resource_identity_schemas={"a": {"version": 1, "attributes": {}}})
+
+    assert rows(before, after) == [
+        ("resource_identity_schemas", "a", "", "schema_version_changed", "0->1")
+    ]
+
+
 def test_a_deprecated_attribute_still_reports_against_the_attribute() -> None:
     """One fact at three targets; the attribute case is the one that already worked."""
     before = document(resource_schemas={"a": resource(name={"type": "string"})})

@@ -73,17 +73,50 @@ def _section(old: object, new: object, section: str, context: Context) -> Iterab
 def _schema(
     old: Mapping[str, object], new: Mapping[str, object], location: Location
 ) -> Iterable[Row]:
-    """Compare one object's block, which is where every real finding lives.
+    """Compare one object: its schema version, and the block where most findings live.
 
     A function has no block, so it contributes nothing beyond its own existence until
     there is a reason to model signatures.
     """
+    yield from _schema_version(old, new, location)
+
     old_block, new_block = old.get("block"), new.get("block")
     if isinstance(old_block, dict) and isinstance(new_block, dict):
         # The empty path is the object itself, which is what it means for every other
         # change too: a whole resource deprecated reads beside object_added.
         yield from _deprecation(old_block, new_block, "", location, Target.OBJECT)
         yield from _block(old_block, new_block, location)
+
+
+def _schema_version(
+    old: Mapping[str, object], new: Mapping[str, object], location: Location
+) -> Iterable[Row]:
+    """A bump in the version Terraform upgrades stored state through.
+
+    Not a change to the configuration surface, and still the fact with the longest
+    reach: Terraform upgrades existing state to the new version on first read, and
+    selecting the older provider afterward fails with "the current state of ... was
+    created by a newer provider version". So a release that bumps it closes the door
+    back, and 22 azurerm resources bumped nothing else in one measured transition,
+    which left them out of the report altogether.
+
+    Every section that carries an object version is read here, identity schemas
+    included: Terraform versions a resource's identity separately from its schema.
+    """
+    before, after = old.get("version"), new.get("version")
+    if before != after:
+        yield row(
+            location,
+            "",
+            "schema_version_changed",
+            before=_number(before),
+            after=_number(after),
+        )
+
+
+def _number(value: object) -> str:
+    """A version as a row shows it, where absent and zero are not the same thing."""
+    return "" if value is None else str(value)
 
 
 def _block(

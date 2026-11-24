@@ -84,8 +84,8 @@ class Shape:
 #: list resource, a state store, or the provider's own configuration.
 SCHEMA = Shape(
     name="schema",
-    compared=frozenset({"block"}),
-    ignored={"version": NOT_YET},
+    compared=frozenset({"version", "block"}),
+    ignored={},
     children={"block": (Holding.ONE, "block")},
 )
 
@@ -141,8 +141,8 @@ NESTED_TYPE = Shape(
 #: The identity of a managed resource: what ``import`` blocks name it by.
 IDENTITY_SCHEMA = Shape(
     name="identity_schema",
-    compared=frozenset(),
-    ignored={"version": NOT_YET, "attributes": NOT_YET},
+    compared=frozenset({"version"}),
+    ignored={"attributes": NOT_YET},
     children={"attributes": (Holding.MAP, "identity_attribute")},
 )
 
